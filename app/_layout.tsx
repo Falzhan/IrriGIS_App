@@ -1,29 +1,37 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
+import { Slot, useRouter, useSegments } from 'expo-router';
+import { useEffect } from 'react';
+import { PaperProvider } from 'react-native-paper';
+import { SessionProvider, useSession } from '../context/ctx';
 
-import { useColorScheme } from '@/hooks/useColorScheme';
+function RootLayoutNav() {
+  const { session, isLoading } = useSession();
+  const segments = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (isLoading) return;
+
+    // FIX 1: Cast to 'string' to allow comparison with any string
+    const inAuthGroup = (segments[0] as string) === '(auth)';
+
+    if (!session && !inAuthGroup) {
+      // FIX 2: Cast to 'any' to bypass strict route checking
+      router.replace('/(auth)/' as any);
+    } else if (session && inAuthGroup) {
+      // FIX 3: Cast to 'any' here as well
+      router.replace('/(tabs)/' as any);
+    }
+  }, [session, segments, isLoading]);
+
+  return <Slot />;
+}
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
-  const [loaded] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-  });
-
-  if (!loaded) {
-    // Async font loading only occurs in development.
-    return null;
-  }
-
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="+not-found" />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <PaperProvider>
+      <SessionProvider>
+        <RootLayoutNav />
+      </SessionProvider>
+    </PaperProvider>
   );
 }
